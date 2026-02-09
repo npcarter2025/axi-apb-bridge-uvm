@@ -25,12 +25,22 @@ class axi_lite_to_apb_sanity_test extends axi_lite_to_apb_base_test;
 
         `uvm_info(get_type_name(), "\n*** STARTING SANITY TEST ***", UVM_LOW)
 
-        // TEMPORARY: Skip APB sequence for now to isolate the issue
-        // TODO: Fix APB reactive sequence startup
+        // Wait for reset to complete (simple time-based wait)
+        `uvm_info(get_type_name(), "Waiting for reset...", UVM_LOW)
+        #100ns;  // Reset should be done by now
+        `uvm_info(get_type_name(), "Starting sequences...", UVM_LOW)
+
+        // Start APB slave sequence in background (runs forever)
+        fork
+            begin
+                `uvm_info(get_type_name(), "Starting APB slave sequence", UVM_LOW)
+                apb_seq = apb_slave_seq::type_id::create("apb_seq");
+                apb_seq.start(env.apb_agt.sequencer);
+            end
+        join_none
         
-        `uvm_info(get_type_name(), "Waiting 50us for reset...", UVM_LOW)
-        #50us;
-        `uvm_info(get_type_name(), "After 50us wait", UVM_LOW)
+        // Give APB sequence time to initialize
+        #100ns;
         
         // Run AXI-Lite directed sequence (finite)
         `uvm_info(get_type_name(), "Starting AXI-Lite directed sequence", UVM_LOW)
@@ -38,7 +48,8 @@ class axi_lite_to_apb_sanity_test extends axi_lite_to_apb_base_test;
         axi_seq.start(env.axi_lite_agt.sequencer);
 
         // Wait for transactions to complete
-        #1us;
+        `uvm_info(get_type_name(), "Waiting for transactions to complete...", UVM_LOW)
+        #5us;
 
         `uvm_info(get_type_name(), "\n*** SANITY TEST COMPLETE ***", UVM_LOW)
 
