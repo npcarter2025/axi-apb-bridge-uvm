@@ -19,9 +19,13 @@ class axi_lite_to_apb_env extends uvm_env;
     axi_lite_pkg::axi_lite_config axi_lite_cfg;
     apb_pkg::apb_config           apb_cfg;
 
-    // TODO: Add later for full verification
-    // axi_lite_to_apb_scoreboard sb;
-    // axi_lite_to_apb_predictor predictor;
+    // ============================================
+    // Verification Components
+    // ============================================
+    axi_lite_to_apb_predictor  predictor;
+    axi_lite_to_apb_scoreboard scoreboard;
+    
+    // TODO: Add later for virtual sequences
     // axi_lite_to_apb_virtual_sequencer v_seqr;
 
     // ============================================
@@ -41,12 +45,12 @@ class axi_lite_to_apb_env extends uvm_env;
         axi_lite_cfg = axi_lite_pkg::axi_lite_config::type_id::create("axi_lite_cfg");
         apb_cfg = apb_pkg::apb_config::type_id::create("apb_cfg");
 
-        // Configure AXI-Lite agent (MASTER mode)
-        axi_lite_cfg.is_active = UVM_ACTIVE;
+        // Configure AXI-Lite agent (PASSIVE for debug - no driver)
+        axi_lite_cfg.is_active = UVM_PASSIVE;  // TEMPORARY DEBUG
         axi_lite_cfg.agent_mode = axi_lite_pkg::axi_lite_config::MASTER;
         
-        // Configure APB agent (SLAVE mode)
-        apb_cfg.is_active = UVM_ACTIVE;
+        // Configure APB agent (PASSIVE for debug - no driver)
+        apb_cfg.is_active = UVM_PASSIVE;  // TEMPORARY DEBUG
         apb_cfg.agent_mode = apb_pkg::apb_config::SLAVE;
 
         // Set configurations in config_db
@@ -57,6 +61,10 @@ class axi_lite_to_apb_env extends uvm_env;
         axi_lite_agt = axi_lite_pkg::axi_lite_agent::type_id::create("axi_lite_agt", this);
         apb_agt = apb_pkg::apb_agent::type_id::create("apb_agt", this);
 
+        // Create verification components
+        predictor = axi_lite_to_apb_predictor::type_id::create("predictor", this);
+        scoreboard = axi_lite_to_apb_scoreboard::type_id::create("scoreboard", this);
+
         `uvm_info(get_type_name(), "Environment build phase complete", UVM_LOW)
     endfunction
 
@@ -66,11 +74,31 @@ class axi_lite_to_apb_env extends uvm_env;
     function void connect_phase(uvm_phase phase);
         super.connect_phase(phase);
 
-        // TODO: Connect agents to scoreboard when ready
-        // axi_lite_agt.ap.connect(sb.axi_lite_export);
-        // apb_agt.ap.connect(sb.apb_export);
+        // ============================================
+        // VERIFICATION COMPONENT CONNECTIONS
+        // ============================================
+        // Data Flow:
+        // 1. AXI-Lite Monitor → Predictor (generates expected APB)
+        // 2. Predictor → Scoreboard (expected transactions)
+        // 3. APB Monitor → Scoreboard (actual transactions)
+        // 4. Scoreboard compares expected vs actual
+        
+        // AXI-Lite monitor → Predictor
+        axi_lite_agt.ap.connect(predictor.analysis_export);
+        
+        // Predictor → Scoreboard (expected)
+        predictor.apb_ap.connect(scoreboard.expected_export);
+        
+        // APB monitor → Scoreboard (actual)
+        apb_agt.ap.connect(scoreboard.actual_export);
 
         `uvm_info(get_type_name(), "Environment connect phase complete", UVM_LOW)
+        `uvm_info(get_type_name(), 
+                  "Connection Summary:\n" +
+                  "  AXI-Lite Monitor → Predictor\n" +
+                  "  Predictor → Scoreboard (expected)\n" +
+                  "  APB Monitor → Scoreboard (actual)",
+                  UVM_MEDIUM)
     endfunction
 
     // ============================================

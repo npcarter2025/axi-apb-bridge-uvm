@@ -36,6 +36,7 @@ package tb_pkg;
     // to the testbench top via +UVM_TESTNAME
     
     `include "../tests/axi_lite_to_apb_tests/axi_lite_to_apb_base_test.sv"
+    `include "../tests/axi_lite_to_apb_tests/axi_lite_to_apb_debug_test.sv"
     `include "../tests/axi_lite_to_apb_tests/axi_lite_to_apb_sanity_test.sv"
     `include "../tests/axi_lite_to_apb_tests/axi_lite_to_apb_random_test.sv"
 

@@ -108,8 +108,18 @@ module tb_axi_lite_to_apb_top;
     // ============================================
     axi_req_t axi_req;
     axi_resp_t axi_resp;
-    apb_req_t [NUM_APB_SLAVES-1:0] apb_req;
-    apb_resp_t [NUM_APB_SLAVES-1:0] apb_resp;
+    
+    // APB signals as separate wires (not structs) to avoid driver conflicts
+    logic [ADDR_WIDTH-1:0] apb_paddr;
+    logic [2:0] apb_pprot;
+    logic apb_psel;
+    logic apb_penable;
+    logic apb_pwrite;
+    logic [DATA_WIDTH-1:0] apb_pwdata;
+    logic [STRB_WIDTH-1:0] apb_pstrb;
+    logic apb_pready;
+    logic [DATA_WIDTH-1:0] apb_prdata;
+    logic apb_pslverr;
 
     // ============================================
     // Connect Interface to Structs
@@ -142,23 +152,51 @@ module tb_axi_lite_to_apb_top;
     assign axi_lite_vif.rresp = axi_resp.r.resp;
     assign axi_lite_vif.rvalid = axi_resp.r_valid;
     
-    // APB: DUT Request Struct → Interface
-    assign apb_vif.paddr = apb_req[0].paddr;
-    assign apb_vif.pprot = apb_req[0].pprot;
-    assign apb_vif.psel = apb_req[0].psel;
-    assign apb_vif.penable = apb_req[0].penable;
-    assign apb_vif.pwrite = apb_req[0].pwrite;
-    assign apb_vif.pwdata = apb_req[0].pwdata;
-    assign apb_vif.pstrb = apb_req[0].pstrb;
+    // ============================================
+    // Connect DUT to APB Interface
+    // ============================================
+    // Use separate wires to avoid struct-to-interface driver conflicts
+    // DUT outputs → wires → interface
+    // Interface → wires → DUT inputs
     
-    // APB: Interface → DUT Response Struct
-    assign apb_resp[0].pready = apb_vif.pready;
-    assign apb_resp[0].prdata = apb_vif.prdata;
-    assign apb_resp[0].pslverr = apb_vif.pslverr;
+    // DUT master signals → interface
+    assign apb_vif.paddr = apb_paddr;
+    assign apb_vif.pprot = apb_pprot;
+    assign apb_vif.psel = apb_psel;
+    assign apb_vif.penable = apb_penable;
+    assign apb_vif.pwrite = apb_pwrite;
+    assign apb_vif.pwdata = apb_pwdata;
+    assign apb_vif.pstrb = apb_pstrb;
+    
+    // Interface slave signals → DUT
+    assign apb_pready = apb_vif.pready;
+    assign apb_prdata = apb_vif.prdata;
+    assign apb_pslverr = apb_vif.pslverr;
 
     // ============================================
     // DUT Instantiation
     // ============================================
+    // ============================================
+    // DUT Wrapper - Convert between struct and signal interfaces
+    // ============================================
+    // APB request struct (from DUT)
+    apb_req_t apb_req_struct;
+    apb_resp_t apb_resp_struct;
+    
+    // Unpack DUT APB request struct to individual signals
+    assign apb_paddr = apb_req_struct.paddr;
+    assign apb_pprot = apb_req_struct.pprot;
+    assign apb_psel = apb_req_struct.psel;
+    assign apb_penable = apb_req_struct.penable;
+    assign apb_pwrite = apb_req_struct.pwrite;
+    assign apb_pwdata = apb_req_struct.pwdata;
+    assign apb_pstrb = apb_req_struct.pstrb;
+    
+    // Pack individual APB response signals into struct for DUT
+    assign apb_resp_struct.pready = apb_pready;
+    assign apb_resp_struct.prdata = apb_prdata;
+    assign apb_resp_struct.pslverr = apb_pslverr;
+    
     axi_lite_to_apb #(
         .NoApbSlaves      (NUM_APB_SLAVES),
         .NoRules          (NUM_RULES),
@@ -176,8 +214,8 @@ module tb_axi_lite_to_apb_top;
         .rst_ni         (rst_n),
         .axi_lite_req_i (axi_req),
         .axi_lite_resp_o(axi_resp),
-        .apb_req_o      (apb_req),
-        .apb_resp_i     (apb_resp),
+        .apb_req_o      (apb_req_struct),  // Single struct, not array
+        .apb_resp_i     (apb_resp_struct),  // Single struct, not array
         .addr_map_i     (ADDR_MAP)
     );
 

@@ -19,9 +19,8 @@ package axi_lite_to_apb_env_pkg;
     // ============================================
     // Environment Components
     // ============================================
-    // For now, just the basic environment
-    // TODO: Add scoreboard, predictor, etc. later
-    
+    `include "axi_lite_to_apb_predictor.sv"
+    `include "axi_lite_to_apb_scoreboard.sv"
     `include "axi_lite_to_apb_env.sv"
 
 endpackage : axi_lite_to_apb_env_pkg
